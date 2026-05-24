@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Typeaura Battle</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    color: #fff;
+    background: radial-gradient(circle at 50% 30%, #1f1f3a 0%, #0a0a14 70%);
+    overflow: hidden;
+  }
+
+  /* ----- Canvas (hidden until match starts) ----- */
+  canvas#game { display: block; position: fixed; inset: 0; z-index: 1; }
+  canvas#game[hidden] { display: none; }
+
+  /* ----- Main Menu ----- */
+  #mainMenu {
+    position: fixed; inset: 0; z-index: 30;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 40px;
+    background: radial-gradient(circle at 50% 30%, #1f1f3a 0%, #0a0a14 70%);
+  }
+  #mainMenu h1 {
+    margin: 0;
+    font-size: 72px;
+    letter-spacing: 8px;
+    font-weight: 800;
+    background: linear-gradient(90deg, #4cc9f0, #b388ff, #ef476f);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 0 40px rgba(76, 201, 240, 0.2);
+  }
+  #mainMenu .subtitle {
+    margin-top: -24px;
+    font-size: 14px;
+    letter-spacing: 6px;
+    color: #888;
+    text-transform: uppercase;
+  }
+  .primary-btn {
+    font-size: 18px;
+    padding: 16px 40px;
+    cursor: pointer;
+    background: linear-gradient(90deg, #4cc9f0, #b388ff);
+    color: #000;
+    border: none;
+    border-radius: 8px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 4px 20px rgba(76, 201, 240, 0.3);
+  }
+  .primary-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(76, 201, 240, 0.5); }
+  .primary-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .secondary-btn {
+    font-size: 14px;
+    padding: 10px 24px;
+    cursor: pointer;
+    background: transparent;
+    color: #aaa;
+    border: 1px solid #555;
+    border-radius: 6px;
+    letter-spacing: 1px;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .secondary-btn:hover { color: #fff; border-color: #fff; }
+
+  /* ----- Matchmaking screen ----- */
+  #matchmakingScreen {
+    position: fixed; inset: 0; z-index: 30;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 32px;
+    background: rgba(10, 10, 20, 0.95);
+  }
+  .spinner {
+    width: 64px; height: 64px;
+    border: 4px solid #333;
+    border-top-color: #4cc9f0;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #matchmakingScreen .label {
+    font-size: 16px; letter-spacing: 3px;
+    color: #ccc; text-transform: uppercase;
+  }
+
+  /* ----- Game HUD ----- */
+  #hud {
+    position: fixed; top: 16px; right: 16px; z-index: 10;
+    background: rgba(0, 0, 0, 0.55);
+    padding: 12px 16px; border-radius: 8px;
+    font-size: 13px; min-width: 200px;
+    backdrop-filter: blur(6px);
+  }
+  #hud .row { display: flex; justify-content: space-between; gap: 12px; }
+  #hud .bar { width: 100%; height: 8px; background: #333; border-radius: 4px; overflow: hidden; margin-top: 4px; }
+  #hud .bar > div { height: 100%; background: #4cc9f0; transition: width 0.2s; }
+  #hud .row.opp + .bar > div { background: #ef476f; }
+  #hud .row.opp { margin-top: 12px; }
+
+  #status {
+    position: fixed; top: 16px; left: 16px; z-index: 10;
+    background: rgba(0, 0, 0, 0.55); padding: 8px 12px; border-radius: 6px;
+    font-size: 12px; color: #ccc;
+  }
+
+  #controls {
+    position: fixed; bottom: 16px; left: 16px; z-index: 10;
+    background: rgba(0, 0, 0, 0.55); padding: 8px 12px; border-radius: 6px;
+    font-size: 12px; line-height: 1.6; color: #ccc;
+  }
+
+  /* ----- Game Over overlay ----- */
+  #overlay {
+    position: fixed; inset: 0; z-index: 40;
+    background: rgba(0, 0, 0, 0.88);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 32px;
+  }
+  #overlay h1 {
+    margin: 0; font-size: 96px; letter-spacing: 8px; font-weight: 800;
+  }
+  #overlay h1.victory { color: #4cc9f0; text-shadow: 0 0 40px #4cc9f0; }
+  #overlay h1.defeat  { color: #ef476f; text-shadow: 0 0 40px #ef476f; }
+
+  [hidden] { display: none !important; }
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+</head>
+<body>
+
+  <!-- Three.js canvas (hidden until match starts) -->
+  <canvas id="game" hidden></canvas>
+
+  <!-- ===== Main Menu (Home) ===== -->
+  <div id="mainMenu">
+    <h1>TYPEAURA BATTLE</h1>
+    <div class="subtitle">1v1 Battle Royale</div>
+    <button id="customMatchBtn" class="primary-btn">1v1 Custom Match</button>
+  </div>
+
+  <!-- ===== Matchmaking screen ===== -->
+  <div id="matchmakingScreen" hidden>
+    <div class="spinner"></div>
+    <div class="label">Searching for a random player…</div>
+    <button id="cancelMatchBtn" class="secondary-btn">Cancel</button>
+  </div>
+
+  <!-- ===== In-game HUD (hidden until match starts) ===== -->
+  <div id="status" hidden></div>
+
+  <div id="hud" hidden>
+    <div class="row me">
+      <span>YOU</span><span><span id="myHealth">100</span> HP</span>
+    </div>
+    <div class="bar"><div id="myBar" style="width:100%"></div></div>
+    <div class="row opp">
+      <span>OPPONENT</span><span><span id="oppHealth">100</span> HP</span>
+    </div>
+    <div class="bar"><div id="oppBar" style="width:100%"></div></div>
+  </div>
+
+  <div id="controls" hidden>
+    WASD — move &nbsp;|&nbsp; Q/E — rotate &nbsp;|&nbsp; Space / Click — shoot
+  </div>
+
+  <!-- ===== Game Over overlay ===== -->
+  <div id="overlay" hidden>
+    <h1 id="overlayTitle"></h1>
+    <button id="backToMenuBtn" class="primary-btn">Go to Main Menu</button>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
